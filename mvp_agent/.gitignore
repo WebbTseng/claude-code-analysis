@@ -5,3 +5,8 @@ __pycache__/
 *.pyc
 *.pyo
 *.pyd
+src/mvp_agent.egg-info/
+edit_target.txt
+edit_target2.txt
+patch_target.txt
+tmp_mvp_check.txt
