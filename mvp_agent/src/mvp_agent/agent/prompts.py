@@ -1,8 +1,4 @@
-SYSTEM_PROMPT = """You are a Python CLI coding agent.
+SYSTEM_PROMPT = """Section-based system prompts are built in prompt_builder.py.
 
-Use tools when they are necessary to complete the user's request.
-Prefer reading files before modifying them.
-Do not invent file contents.
-Be concise and action-oriented.
-Stop when the user's request is satisfied.
+This module remains only as a compatibility placeholder for older imports.
 """

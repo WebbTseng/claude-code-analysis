@@ -28,6 +28,10 @@ class Config:
     include_git_context: bool = True
     include_project_docs: bool = True
     enable_memory: bool = True
+    selected_skills: tuple[str, ...] = ()
+    additional_skill_dirs: tuple[Path, ...] = ()
+    enable_skill_shell: bool = False
+    active_skill_stack: tuple[str, ...] = ()
     memory_entrypoint_max_lines: int = 200
     memory_entrypoint_max_chars: int = 25000
     max_recalled_memories: int = 3

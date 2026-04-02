@@ -119,6 +119,25 @@ class MockModelClient:
         user_message = next(message for message in reversed(messages) if message.role == "user")
         content = user_message.content.strip()
 
+        skill_match = re.search(
+            r"(?:^/\s*|use\s+/?skill\s+|use\s+/)([a-zA-Z0-9_.:-]+)(?:\s+(.*))?$",
+            content,
+            re.IGNORECASE | re.DOTALL,
+        )
+        if skill_match:
+            skill_name = skill_match.group(1).strip()
+            skill_args = (skill_match.group(2) or "").strip()
+            return ModelResponse(
+                assistant_text=f"I will load the `{skill_name}` skill.",
+                tool_calls=[
+                    ToolCall(
+                        id=self._id(),
+                        name="use_skill",
+                        arguments={"skill": skill_name, "args": skill_args},
+                    )
+                ],
+            )
+
         read_match = re.search(r"\bread\s+(.+)$", content, re.IGNORECASE)
         if read_match:
             path = read_match.group(1).strip().strip("'\"")
@@ -268,6 +287,8 @@ class MockModelClient:
                 "- list .\n"
                 "- glob src/**/*.py\n"
                 "- grep ToolResult\n"
+                "- /investigate\n"
+                "- use skill code_review\n"
                 "- remember user-preference: prefers concise answers\n"
                 "- list memory\n"
                 "- forget user-preference\n"

@@ -9,6 +9,7 @@ from mvp_agent.types import ToolResult
 
 
 ProgressReporter = Callable[[str, dict[str, Any]], None]
+SubagentRunner = Callable[[str, tuple[str, ...]], str]
 
 
 ValidationResult = tuple[bool, str | None]
@@ -21,6 +22,7 @@ class ToolContext:
     session_id: str
     config: Config
     report_progress: ProgressReporter | None = None
+    run_subagent: SubagentRunner | None = None
 
 
 @dataclass(slots=True)

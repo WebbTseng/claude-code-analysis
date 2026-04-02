@@ -7,19 +7,27 @@ import subprocess
 
 from mvp_agent.agent.memory import build_memory_prompt, build_relevant_memory_context, load_session_memory
 from mvp_agent.config import Config
+from mvp_agent.skills import SkillDefinition, SkillRegistry
 
 
 @dataclass(slots=True)
 class QueryContext:
+    cwd: Path
+    session_id: str
+    enable_skill_shell: bool
     user_context: dict[str, str]
     system_context: dict[str, str]
+    activated_skills: list[SkillDefinition]
+    selected_skills: list[SkillDefinition]
 
 
 def build_query_context(
     config: Config,
     *,
+    skills: SkillRegistry,
     session_id: str,
     latest_query: str,
+    touched_paths: list[str],
 ) -> QueryContext:
     cwd = config.cwd
     user_context: dict[str, str] = {
@@ -50,7 +58,17 @@ def build_query_context(
         if session_memory:
             user_context["sessionMemory"] = session_memory
 
-    return QueryContext(user_context=user_context, system_context=system_context)
+    activated_skills = skills.activate_for_paths(touched_paths, cwd)
+
+    return QueryContext(
+        cwd=cwd,
+        session_id=session_id,
+        enable_skill_shell=config.enable_skill_shell,
+        user_context=user_context,
+        system_context=system_context,
+        activated_skills=activated_skills,
+        selected_skills=skills.resolve_selected(config, latest_query),
+    )
 
 
 def _read_project_doc(cwd: Path) -> str | None:

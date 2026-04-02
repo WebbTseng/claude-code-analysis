@@ -10,6 +10,7 @@ from mvp_agent.agent.model import MockModelClient, OpenAIModelClient
 from mvp_agent.agent.session import SessionState
 from mvp_agent.config import Config, default_session_root
 from mvp_agent.safety.permissions import PermissionManager
+from mvp_agent.skills import SkillRegistry
 from mvp_agent.tools.bash import BashTool
 from mvp_agent.tools.apply_patch import ApplyPatchTool
 from mvp_agent.tools.edit_file import EditFileTool
@@ -21,6 +22,7 @@ from mvp_agent.tools.forget_memory import ForgetMemoryTool
 from mvp_agent.tools.read_file import ReadFileTool
 from mvp_agent.tools.remember_memory import RememberMemoryTool
 from mvp_agent.tools.registry import ToolRegistry
+from mvp_agent.tools.use_skill import build_use_skill_tool
 from mvp_agent.tools.write_file import WriteFileTool
 
 
@@ -47,6 +49,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--reserved-output-chars", type=int, default=8000)
     parser.add_argument("--system-prompt", default=None, help="Override default system prompt")
     parser.add_argument("--append-system-prompt", default=None, help="Append extra system prompt text")
+    parser.add_argument("--skill", action="append", default=[], help="Preload a skill by name. May be used multiple times.")
+    parser.add_argument("--skill-dir", action="append", default=[], help="Additional skill directory containing <name>/SKILL.md folders.")
+    parser.add_argument("--allow-skill-shell", action="store_true", help="Allow inline shell expansion inside skill markdown.")
     parser.add_argument("--no-git-context", action="store_true", help="Disable git status context injection")
     parser.add_argument("--no-project-docs", action="store_true", help="Disable README/CLAUDE.md/AGENTS.md injection")
     parser.add_argument("--no-memory", action="store_true", help="Disable memory system")
@@ -54,6 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def build_runtime(config: Config) -> AgentRuntime:
+    skills = SkillRegistry.load(config)
     if config.model_backend == "openai":
         model = OpenAIModelClient(config)
     else:
@@ -70,6 +76,7 @@ def build_runtime(config: Config) -> AgentRuntime:
             RememberMemoryTool,
             ForgetMemoryTool,
             ListMemoryTool,
+            build_use_skill_tool(skills),
             BashTool,
         ]
     )
@@ -77,6 +84,7 @@ def build_runtime(config: Config) -> AgentRuntime:
     return AgentRuntime(
         model=model,
         tools=tools,
+        skills=skills,
         permissions=permissions,
         progress_callback=_print_tool_progress,
     )
@@ -144,6 +152,9 @@ def main() -> int:
         reserved_output_chars=args.reserved_output_chars,
         custom_system_prompt=args.system_prompt,
         append_system_prompt=args.append_system_prompt,
+        selected_skills=tuple(args.skill),
+        additional_skill_dirs=tuple(Path(path).resolve() for path in args.skill_dir),
+        enable_skill_shell=args.allow_skill_shell,
         include_git_context=not args.no_git_context,
         include_project_docs=not args.no_project_docs,
         enable_memory=not args.no_memory,
@@ -156,6 +167,16 @@ def main() -> int:
 
     if not args.target:
         parser.error("provide a prompt or use `repl`")
+
+    if args.target[0] == "skills":
+        skills = SkillRegistry.load(config)
+        for skill in skills.user_invocable():
+            suffix = f" - {skill.when_to_use}" if skill.when_to_use else ""
+            details: list[str] = [skill.context]
+            if skill.paths:
+                details.append(f"paths={','.join(skill.paths)}")
+            print(f"{skill.name}: {skill.description}{suffix} [{' | '.join(details)}]")
+        return 0
 
     if args.target[0] == "resume":
         if len(args.target) < 2:
