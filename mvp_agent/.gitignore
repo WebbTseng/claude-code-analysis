@@ -1,0 +1,7 @@
+.venv/
+.git.mvp_agent_backup/
+new_repo/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
